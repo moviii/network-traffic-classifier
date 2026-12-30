@@ -4,7 +4,7 @@ classify.py — CLI demo: score network flow records with the trained models.
 Takes a CSV of NSL-KDD-schema flow records (the same 41 raw columns used
 for training, no label/difficulty column needed) and prints a per-row
 classification: benign vs. attack, plus the predicted attack category
-and the model's confidence.
+and the binary model's estimated attack probability.
 
 Usage:
     python classify.py --input sample_flows.csv
@@ -137,14 +137,23 @@ def main():
         label_encoder.transform(cat_pred_enc)  # no-op if already strings; kept for safety
     ) if cat_pred_enc.dtype.kind in "iu" else cat_pred_enc
 
-    print(f"{'Row':<5} {'Verdict':<10} {'Confidence':<12} {'Category':<10} {'Src/Dst Bytes'}")
-    print("-" * 60)
+    probability_heading = "Attack probability"
+    probability_width = len(probability_heading)
+    header = (
+        f"{'Row':<5} {'Verdict':<10} {probability_heading:<{probability_width}} "
+        f"{'Category':<10} {'Src/Dst Bytes'}"
+    )
+    print(header)
+    print("-" * len(header))
     for i in range(len(df)):
         verdict = "ATTACK" if bin_pred[i] == 1 else "benign"
-        conf = f"{bin_proba[i]*100:.1f}%"
+        attack_probability = f"{bin_proba[i]*100:.1f}%"
         category = cat_pred[i]
         src_dst = f"{df.iloc[i]['src_bytes']}/{df.iloc[i]['dst_bytes']}"
-        print(f"{i:<5} {verdict:<10} {conf:<12} {category:<10} {src_dst}")
+        print(
+            f"{i:<5} {verdict:<10} {attack_probability:<{probability_width}} "
+            f"{category:<10} {src_dst}"
+        )
 
     n_attacks = int(bin_pred.sum())
     print(f"\n{n_attacks}/{len(df)} flow(s) flagged as attacks.")
