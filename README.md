@@ -42,7 +42,7 @@ Row   Verdict    Attack probability Category   Src/Dst Bytes
 4/8 flow(s) flagged as attacks.
 ```
 
-Compare the predictions with [the answer key](outputs/sample_flows_with_answers.csv). The last row illustrates a missed case. For a CSV with named columns, pass `--has-header` and use the field names in [columns.py](src/columns.py). Raw packet captures are outside this input format.
+Compare the predictions with [the answer key](outputs/sample_flows_with_answers.csv). The last row illustrates a missed case. For a CSV with named columns, pass `--has-header` and use the field names in [columns.py](src/columns.py). The columns can be in any order; a missing, repeated or unknown one is reported. Raw packet captures are outside this input format.
 
 ### Retrain the models
 

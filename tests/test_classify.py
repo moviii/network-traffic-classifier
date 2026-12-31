@@ -228,3 +228,67 @@ def test_attack_probability_heading_and_aligned_rows(tmp_path, monkeypatch, caps
     assert benign[bytes_start:] == flagged[bytes_start:] == "181/5450"
     assert "benign" in benign and "ATTACK" in flagged
     assert summary == "1/2 flow(s) flagged as attacks."
+
+
+def _named_csv(tmp_path, names) -> str:
+    # The value of each column is its position in the expected order, so a mix-up shows.
+    values = [
+        str(classify.COLUMN_NAMES.index(name)) if name in classify.COLUMN_NAMES else "0"
+        for name in names
+    ]
+    path = tmp_path / "named.csv"
+    path.write_text(",".join(names) + "\n" + ",".join(values) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def test_reordered_header_is_put_in_the_expected_order(tmp_path):
+    path = _named_csv(tmp_path, list(reversed(classify.RAW_FEATURE_COLUMNS)))
+
+    df = classify.load_input_csv(path, has_header=True)
+
+    assert list(df.columns) == classify.RAW_FEATURE_COLUMNS
+    assert df.iloc[0].tolist() == list(range(41))
+
+
+def test_label_and_difficulty_columns_are_left_out(tmp_path):
+    path = _named_csv(tmp_path, classify.COLUMN_NAMES)
+
+    df = classify.load_input_csv(path, has_header=True)
+
+    assert list(df.columns) == classify.RAW_FEATURE_COLUMNS
+
+
+def test_misspelled_header_name_is_reported(tmp_path):
+    names = list(classify.RAW_FEATURE_COLUMNS)
+    names[4] = "scr_bytes"
+
+    with pytest.raises(classify.InputFileError) as exc:
+        classify.load_input_csv(_named_csv(tmp_path, names), has_header=True)
+
+    assert "missing: src_bytes; unknown names at column 5)" in str(exc.value)
+    assert "scr_bytes" not in str(exc.value)
+
+
+def test_repeated_header_name_is_reported(tmp_path):
+    names = [*classify.RAW_FEATURE_COLUMNS, "flag"]
+
+    with pytest.raises(classify.InputFileError) as exc:
+        classify.load_input_csv(_named_csv(tmp_path, names), has_header=True)
+
+    assert "(repeated: flag)" in str(exc.value)
+
+
+def test_data_is_not_printed_when_the_header_is_missing(tmp_path, monkeypatch, capsys):
+    path = tmp_path / "no_header.csv"
+    path.write_text(_synthetic_row() * 2, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["classify.py", "--input", str(path), "--has-header"])
+    load_mock = mock.Mock(side_effect=AssertionError("models must not load"))
+    monkeypatch.setattr(classify, "load_artifacts", load_mock)
+
+    with pytest.raises(SystemExit) as exc:
+        classify.main()
+
+    assert exc.value.code == 1
+    err = capsys.readouterr().err
+    assert "Leave out --has-header" in err
+    assert "5450" not in err and "tcp" not in err

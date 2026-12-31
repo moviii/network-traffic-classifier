@@ -13,6 +13,7 @@ Usage:
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -32,7 +33,7 @@ RAW_FEATURE_COLUMNS = COLUMN_NAMES[:-2]
 
 
 class InputFileError(Exception):
-    """Raised when the user-supplied input CSV cannot be read or contains no rows."""
+    """Raised when the user-supplied input CSV cannot be read, has the wrong columns or contains no rows."""
 
 
 def _is_directory(path: Path) -> bool:
@@ -40,6 +41,44 @@ def _is_directory(path: Path) -> bool:
         return path.is_dir()
     except OSError:
         return False
+
+
+def select_named_columns(df: pd.DataFrame) -> pd.DataFrame:
+    """Check the header names and return the 41 raw columns in the expected order.
+
+    The label and difficulty columns of a labeled file are accepted and left out.
+    """
+    repeated, unknown = [], []
+    for position, name in enumerate(df.columns, start=1):
+        # pandas renames the second "flag" column to "flag.1"
+        original = re.sub(r"\.\d+$", "", str(name))
+        if name in COLUMN_NAMES:
+            continue
+        if original in COLUMN_NAMES:
+            repeated.append(original)
+        else:
+            unknown.append(str(position))
+    missing = [name for name in RAW_FEATURE_COLUMNS if name not in df.columns]
+
+    if len(missing) == len(RAW_FEATURE_COLUMNS):
+        raise InputFileError(
+            "The first row has none of the expected column names. "
+            "Leave out --has-header if the file has no header row, or use the names in src/columns.py."
+        )
+    problems = []
+    if missing:
+        problems.append(f"missing: {', '.join(missing)}")
+    if repeated:
+        problems.append(f"repeated: {', '.join(dict.fromkeys(repeated))}")
+    if unknown:
+        # Only positions, because an unknown name could be traffic data.
+        problems.append(f"unknown names at column {', '.join(unknown)}")
+    if problems:
+        raise InputFileError(
+            f"The header does not match the {len(RAW_FEATURE_COLUMNS)} expected columns "
+            f"({'; '.join(problems)}). Use the names in src/columns.py."
+        )
+    return df[RAW_FEATURE_COLUMNS]
 
 
 def load_input_csv(input_path: str, has_header: bool) -> pd.DataFrame:
@@ -86,6 +125,8 @@ def load_input_csv(input_path: str, has_header: bool) -> pd.DataFrame:
             "Verify the path points to a readable CSV file."
         ) from exc
 
+    if has_header:
+        df = select_named_columns(df)
     if df.empty:
         raise InputFileError(
             f"Input file is empty (contains no flow records): {input_path}. "
