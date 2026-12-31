@@ -16,10 +16,15 @@ Outputs:
 
 import json
 import time
+import platform
+from pathlib import Path
+
 import joblib
 import numpy as np
 import pandas as pd
+import sklearn
 import matplotlib
+
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import seaborn as sns
@@ -36,6 +41,22 @@ from preprocess import load_dataset
 
 MODELS_DIR = "../models"
 OUTPUTS_DIR = "../outputs"
+
+
+def save_environment_metadata(output_dir):
+    """Save library and Python versions used for the benchmark."""
+    metadata = {
+        "python": platform.python_version(),
+        "numpy": np.__version__,
+        "pandas": pd.__version__,
+        "scikit_learn": sklearn.__version__,
+        "joblib": joblib.__version__,
+    }
+
+    metadata_path = Path(output_dir) / "metadata.json"
+
+    with open(metadata_path, "w") as fh:
+        json.dump(metadata, fh, indent=2)
 
 
 def evaluate(y_true, y_pred, labels, title, out_prefix):
@@ -193,7 +214,7 @@ def main():
 
     with open(f"{OUTPUTS_DIR}/summary.json", "w") as fh:
         json.dump(summary, fh, indent=2)
-
+    save_environment_metadata(OUTPUTS_DIR)
     print(f"\n{'=' * 60}\nSUMMARY\n{'=' * 60}")
     for name, m in summary.items():
         print(f"  {name:15s}  accuracy={m['accuracy']:.4f}  train_time={m['train_time_sec']:.1f}s")
