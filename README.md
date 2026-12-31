@@ -25,19 +25,19 @@ Model and output paths are resolved relative to the module location, so the CLI 
 python src/classify.py --input sample_flows.csv
 ```
 
-The sample has eight rows. In the recorded run below, four were flagged. The column headed **Confidence** is the binary model's estimated probability of the attack class. A benign prediction with a low percentage is therefore expected. The category comes from a separate classifier.
+The sample has eight rows. In the recorded run below, four were flagged. The **Attack probability** column always shows the binary model's estimated probability of the attack class, not confidence in the displayed verdict. A low percentage for a benign prediction is therefore expected. The category comes from a separate classifier.
 
 ```
-Row   Verdict    Confidence   Category   Src/Dst Bytes
+Row   Verdict    Attack probability Category   Src/Dst Bytes
 ------------------------------------------------------------
-0     benign     0.0%         normal     217/1478
-1     benign     0.0%         normal     2447/0
-2     benign     0.0%         normal     241/1608
-3     ATTACK     96.0%        probe      0/0
-4     ATTACK     100.0%       dos        0/0
-5     ATTACK     100.0%       probe      0/0
-6     ATTACK     91.5%        probe      1/1
-7     benign     8.5%         normal     30/93
+0     benign     0.0%               normal     217/1478
+1     benign     0.0%               normal     2447/0
+2     benign     0.0%               normal     241/1608
+3     ATTACK     96.0%              probe      0/0
+4     ATTACK     100.0%             dos        0/0
+5     ATTACK     100.0%             probe      0/0
+6     ATTACK     91.5%              probe      1/1
+7     benign     8.5%               normal     30/93
 
 4/8 flow(s) flagged as attacks.
 ```
@@ -58,6 +58,8 @@ Use the original train and test split of 125,973 and 22,544 rows respectively. I
 ## Results
 
 The table summarizes [the saved run](outputs/summary.json). Runtime depends on the machine.
+
+The Python and library versions used for the benchmark are recorded separately in [outputs/metadata.json](outputs/metadata.json). This file contains the Python, NumPy, pandas, scikit-learn and joblib versions. The existing summary format is unchanged.
 
 | Model | Task | Accuracy | Train time |
 |---|---|---|---|
