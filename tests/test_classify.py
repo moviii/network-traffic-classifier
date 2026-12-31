@@ -192,3 +192,39 @@ def test_prepare_features_aligns_unseen_categories_to_training_columns():
         [[0, 42, 1, 0, 1], [1, 7, 1, 0, 0]],
     )
     assert result is scaler.transform.return_value
+
+
+def test_attack_probability_heading_and_aligned_rows(tmp_path, monkeypatch, capsys):
+    valid = tmp_path / "flows.csv"
+    valid.write_text(_synthetic_row() * 2, encoding="utf-8")
+    monkeypatch.setattr(sys, "argv", ["classify.py", "--input", str(valid)])
+
+    scaler = mock.Mock()
+    scaler.transform.return_value = np.zeros((2, 2))
+    rf_bin = mock.Mock()
+    rf_bin.predict.return_value = np.array([0, 1])
+    rf_bin.predict_proba.return_value = np.array([[0.95, 0.05], [0.04, 0.96]])
+    rf_cat = mock.Mock()
+    rf_cat.predict.return_value = np.array(["normal", "probe"])
+    monkeypatch.setattr(
+        classify,
+        "load_artifacts",
+        mock.Mock(
+            return_value=(scaler, ["src_bytes", "dst_bytes"], rf_bin, rf_cat, mock.Mock())
+        ),
+    )
+
+    classify.main()
+    header, separator, benign, flagged, _, summary = capsys.readouterr().out.splitlines()
+
+    probability_start = header.index("Attack probability")
+    category_start = header.index("Category")
+    bytes_start = header.index("Src/Dst Bytes")
+    assert separator == "-" * len(header)
+    assert benign[probability_start:category_start].strip() == "5.0%"
+    assert flagged[probability_start:category_start].strip() == "96.0%"
+    assert benign[category_start:bytes_start].strip() == "normal"
+    assert flagged[category_start:bytes_start].strip() == "probe"
+    assert benign[bytes_start:] == flagged[bytes_start:] == "181/5450"
+    assert "benign" in benign and "ATTACK" in flagged
+    assert summary == "1/2 flow(s) flagged as attacks."
