@@ -7,6 +7,7 @@ from pathlib import Path
 from unittest import mock
 
 import numpy as np
+import pandas as pd
 import pytest
 
 SRC_DIR = Path(__file__).resolve().parent.parent / "src"
@@ -168,6 +169,29 @@ def test_gzipped_csv_input_remains_supported(tmp_path):
     df = classify.load_input_csv(str(gz_path), has_header=False)
     assert len(df) == 1
     assert list(df.columns) == classify.RAW_FEATURE_COLUMNS
+
+
+def test_prepare_features_aligns_unseen_categories_to_training_columns():
+    rows = pd.DataFrame(
+        {
+            "protocol_type": ["tcp", "udp"],
+            "service": ["unseen", "http"],
+            "flag": ["SF", "SF"],
+            "src_bytes": [42, 7],
+        },
+        index=[9, 2],
+    )
+    feature_names = ["service_http", "src_bytes", "flag_SF", "service_ftp", "protocol_type_tcp"]
+    scaler = mock.Mock()
+
+    result = classify.prepare_features(rows, feature_names, scaler)
+
+    scaler.transform.assert_called_once()
+    np.testing.assert_array_equal(
+        scaler.transform.call_args.args[0],
+        [[0, 42, 1, 0, 1], [1, 7, 1, 0, 0]],
+    )
+    assert result is scaler.transform.return_value
 
 
 def test_attack_probability_heading_and_aligned_rows(tmp_path, monkeypatch, capsys):
