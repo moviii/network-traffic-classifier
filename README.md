@@ -59,6 +59,8 @@ Use the original train and test split of 125,973 and 22,544 rows respectively. I
 
 The table summarizes [the saved run](outputs/summary.json). Runtime depends on the machine.
 
+The Python and library versions used for the benchmark are recorded separately in [outputs/metadata.json](outputs/metadata.json). This file contains the Python, NumPy, pandas, scikit-learn and joblib versions. The existing summary format is unchanged.
+
 | Model | Task | Accuracy | Train time |
 |---|---|---|---|
 | Random Forest | Binary (benign/attack) | 76.5% | ~17s |
