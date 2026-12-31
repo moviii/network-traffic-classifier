@@ -1,6 +1,7 @@
 """Tests for actionable input file errors in src/classify.py."""
 
 import builtins
+import csv
 import gzip
 import sys
 from pathlib import Path
@@ -292,3 +293,91 @@ def test_data_is_not_printed_when_the_header_is_missing(tmp_path, monkeypatch, c
     err = capsys.readouterr().err
     assert "Leave out --has-header" in err
     assert "5450" not in err and "tcp" not in err
+
+
+def _mock_models(monkeypatch):
+    scaler = mock.Mock()
+    scaler.transform.return_value = np.zeros((3, 2))
+    rf_bin = mock.Mock()
+    rf_bin.predict.return_value = np.array([0, 1, 0])
+    rf_bin.predict_proba.return_value = np.array([[0.95, 0.05], [0.0375, 0.9625], [1.0, 0.0]])
+    rf_cat = mock.Mock()
+    rf_cat.predict.return_value = np.array(["normal", "probe", "normal"])
+    load_mock = mock.Mock(
+        return_value=(scaler, ["src_bytes", "dst_bytes"], rf_bin, rf_cat, mock.Mock())
+    )
+    monkeypatch.setattr(classify, "load_artifacts", load_mock)
+    return load_mock
+
+
+def test_output_csv_round_trip(tmp_path, monkeypatch, capsys):
+    flows = tmp_path / "flows.csv"
+    flows.write_text(_synthetic_row() * 3, encoding="utf-8")
+    output = tmp_path / "predictions.csv"
+    _mock_models(monkeypatch)
+
+    monkeypatch.setattr(sys, "argv", ["classify.py", "--input", str(flows)])
+    classify.main()
+    console = capsys.readouterr().out
+
+    monkeypatch.setattr(
+        sys, "argv", ["classify.py", "--input", str(flows), "--output", str(output)]
+    )
+    classify.main()
+    assert capsys.readouterr().out == console
+
+    with open(output, newline="", encoding="utf-8") as fh:
+        rows = list(csv.reader(fh))
+    assert rows[0] == ["row", "verdict", "attack_probability", "category"]
+    assert [(int(row), verdict, float(prob), category) for row, verdict, prob, category in rows[1:]] == [
+        (0, "benign", 0.05, "normal"),
+        (1, "ATTACK", 0.9625, "probe"),
+        (2, "benign", 0.0, "normal"),
+    ]
+
+
+@pytest.mark.parametrize("link", [None, "symlink_to", "hardlink_to"])
+def test_output_never_replaces_the_input(tmp_path, monkeypatch, capsys, link):
+    flows = tmp_path / "flows.csv"
+    flows.write_text(_synthetic_row(), encoding="utf-8")
+    output = flows
+    if link:
+        output = tmp_path / "link.csv"
+        try:
+            getattr(output, link)(flows)
+        except OSError:
+            pytest.skip("links are not available here")
+    load_mock = _mock_models(monkeypatch)
+    monkeypatch.setattr(
+        sys, "argv", ["classify.py", "--input", str(flows), "--output", str(output)]
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        classify.main()
+
+    assert exc.value.code == 1
+    assert not load_mock.called
+    assert "is the input file" in capsys.readouterr().err
+    assert flows.read_text(encoding="utf-8") == _synthetic_row()
+
+
+@pytest.mark.parametrize(
+    "output, message",
+    [("", "path is empty"), (".", "is a directory"), ("missing/out.csv", "folder not found")],
+)
+def test_unusable_output_path_fails_before_loading_models(
+    tmp_path, monkeypatch, capsys, output, message
+):
+    monkeypatch.chdir(tmp_path)
+    Path("flows.csv").write_text(_synthetic_row(), encoding="utf-8")
+    load_mock = _mock_models(monkeypatch)
+    monkeypatch.setattr(
+        sys, "argv", ["classify.py", "--input", "flows.csv", "--output", output]
+    )
+
+    with pytest.raises(SystemExit) as exc:
+        classify.main()
+
+    assert exc.value.code == 1
+    assert not load_mock.called
+    assert message in capsys.readouterr().err

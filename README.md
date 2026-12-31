@@ -44,6 +44,23 @@ Row   Verdict    Attack probability Category   Src/Dst Bytes
 
 Compare the predictions with [the answer key](outputs/sample_flows_with_answers.csv). The last row illustrates a missed case. For a CSV with named columns, pass `--has-header` and use the field names in [columns.py](src/columns.py). The columns can be in any order; a missing, repeated or unknown one is reported. Raw packet captures are outside this input format.
 
+To save the predictions, add `--output`. The console output stays the same.
+
+```bash
+python src/classify.py --input src/sample_flows.csv --output predictions.csv
+```
+
+The CSV has one line per input row, in the same order:
+
+| Column | Meaning |
+| --- | --- |
+| `row` | Row number in the input, starting at 0 and not counting a header |
+| `verdict` | `ATTACK` or `benign` |
+| `attack_probability` | The binary model's estimated probability of the attack class, from 0 to 1. The console shows the same value as a percentage |
+| `category` | Category from the separate multi-class model |
+
+The values of the original record are not included. An existing file is replaced, but the input file is never overwritten.
+
 ### Retrain the models
 
 From the **repository root**, review [the dataset download script](download_data.sh) and its source. The download needs Bash, curl and network access. Alternatively, place the two NSL-KDD files in `data/` yourself. Training replaces local model files and evaluation outputs.
