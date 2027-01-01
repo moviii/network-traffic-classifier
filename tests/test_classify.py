@@ -292,3 +292,41 @@ def test_data_is_not_printed_when_the_header_is_missing(tmp_path, monkeypatch, c
     err = capsys.readouterr().err
     assert "Leave out --has-header" in err
     assert "5450" not in err and "tcp" not in err
+
+
+@pytest.mark.parametrize("has_header", [False, True])
+@pytest.mark.parametrize("width", [40, 41, 42])
+@pytest.mark.parametrize("after_valid_row", [False, True])
+def test_raw_row_width(tmp_path, has_header, width, after_valid_row):
+    path = tmp_path / "flows.csv"
+    header = ",".join(classify.RAW_FEATURE_COLUMNS) + "\n" if has_header else ""
+    prefix = _synthetic_row() if after_valid_row else ""
+    row = ",".join(["private-value"] + ["0"] * (width - 1))
+    path.write_text(header + prefix + row + "\n", encoding="utf-8")
+
+    if width == 41:
+        df = classify.load_input_csv(str(path), has_header)
+        assert df.shape == (1 + int(after_valid_row), 41)
+        assert df.iloc[-1, 0] == "private-value"
+        return
+
+    with pytest.raises(classify.InputFileError) as exc:
+        classify.load_input_csv(str(path), has_header)
+    number = 1 + int(has_header) + int(after_valid_row)
+    assert str(exc.value) == f"CSV row {number}: expected 41 fields, got {width}."
+
+
+def test_quoted_fields_and_blank_lines(tmp_path):
+    path = tmp_path / "flows.csv"
+    row = _synthetic_row().replace("http", '"http,other"')
+    path.write_text("\n  \n" + row, encoding="utf-8")
+    df = classify.load_input_csv(str(path), has_header=False)
+    assert df.shape == (1, 41)
+    assert df.iloc[0, 2] == "http,other"
+
+
+def test_quoted_space_is_a_short_record(tmp_path):
+    path = tmp_path / "flows.csv"
+    path.write_text(_synthetic_row() + '" "\\n', encoding="utf-8")
+    with pytest.raises(classify.InputFileError, match="row 2: expected 41 fields, got 1"):
+        classify.load_input_csv(str(path), has_header=False)

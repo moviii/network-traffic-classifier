@@ -12,6 +12,7 @@ Usage:
 """
 
 import argparse
+import csv
 import json
 import re
 import sys
@@ -81,6 +82,33 @@ def select_named_columns(df: pd.DataFrame) -> pd.DataFrame:
     return df[RAW_FEATURE_COLUMNS]
 
 
+def _check_row_widths(stream, has_header: bool) -> None:
+    """Check records before pandas can pad short rows or infer an index."""
+    expected = None if has_header else len(RAW_FEATURE_COLUMNS)
+    # pandas skips blank physical lines, but a quoted space is a real field.
+    line = ""
+
+    def lines():
+        nonlocal line
+        for line in stream:
+            yield line
+
+    reader = csv.reader(lines())
+    try:
+        for row in reader:
+            if not row or (len(row) == 1 and line.isspace()):
+                continue
+            if expected is None:
+                # Named files can also include label and difficulty columns.
+                expected = len(row)
+            elif len(row) != expected:
+                raise InputFileError(
+                    f"CSV row {reader.line_num}: expected {expected} fields, got {len(row)}."
+                )
+    except csv.Error as exc:
+        raise InputFileError(f"Invalid CSV near row {reader.line_num}.") from exc
+
+
 def load_input_csv(input_path: str, has_header: bool) -> pd.DataFrame:
     """Validate and read the input CSV before loading model artifacts."""
     if not input_path or not input_path.strip():
@@ -90,10 +118,16 @@ def load_input_csv(input_path: str, has_header: bool) -> pd.DataFrame:
 
     path = Path(input_path)
     try:
-        if has_header:
-            df = pd.read_csv(path)
-        else:
-            df = pd.read_csv(path, header=None, names=RAW_FEATURE_COLUMNS)
+        with pd.io.common.get_handle(
+            path, "r", encoding="utf-8-sig", compression="infer"
+        ) as handles:
+            stream = handles.handle
+            _check_row_widths(stream, has_header)
+            stream.seek(0)
+            if has_header:
+                df = pd.read_csv(stream)
+            else:
+                df = pd.read_csv(stream, header=None, names=RAW_FEATURE_COLUMNS)
     except FileNotFoundError as exc:
         raise InputFileError(
             f"Input file not found: {input_path}. "
