@@ -93,7 +93,6 @@ def calculate_bins(y_true, y_prob, n_bins=10):
 
 
 
-import matplotlib.pyplot as plt
 
 
 def plot_reliability_diagram(bin_results, output_path):
