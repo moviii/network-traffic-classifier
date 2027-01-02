@@ -1,8 +1,9 @@
+
 # Network Traffic Classifier
 
 Compare Random Forest and multilayer perceptron (MLP) models on **NSL-KDD** network-flow records. The project evaluates both binary classification and five-way classification. The CLI reads CSV files with 41 features per row.
 
-[Setup](#setup) · [Results](#results) · [Limitations](#limitations) · [Contribute](CONTRIBUTING.md)
+[Setup](#setup) · [Results](#results) · [Limitations](#limitations) · [Probability Calibration](#probability-calibration) · [Contribute](CONTRIBUTING.md)
 
 ## Setup
 
@@ -27,7 +28,7 @@ python src/classify.py --input sample_flows.csv
 
 The sample has eight rows. In the recorded run below, four were flagged. The **Attack probability** column always shows the binary model's estimated probability of the attack class, not confidence in the displayed verdict. A low percentage for a benign prediction is therefore expected. The category comes from a separate classifier.
 
-```
+```text
 Row   Verdict    Attack probability Category   Src/Dst Bytes
 ------------------------------------------------------------
 0     benign     0.0%               normal     217/1478
@@ -93,12 +94,20 @@ The benchmark is imbalanced and includes test patterns absent from training. Ove
 ## Project guide
 
 | Path | Purpose |
-| --- | --- |
+|---|---|
 | [src/preprocess.py](src/preprocess.py) | Load, encode and scale the benchmark data |
 | [src/train.py](src/train.py) | Fit models and write evaluation files |
 | [src/classify.py](src/classify.py) | Score an input CSV |
 | [outputs](outputs/) | Review saved metrics and plots without running training |
 | [models](models/) | Saved estimators, label mapping and feature order |
+
+## Probability Calibration
+
+The calibration evaluator measures how closely predicted probabilities match observed outcomes for binary classification.
+
+It calculates the Brier score and provides probability-bin statistics, including the mean predicted probability and observed positive rate. It also generates a reliability diagram.
+
+See the [Probability Calibration guide](docs/probability-calibration.md) for usage, an example, and interpretation of the results.
 
 ## Dataset citation
 
