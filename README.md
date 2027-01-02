@@ -82,6 +82,8 @@ The Python and library versions used for the benchmark are recorded separately i
 
 The MLP recovered more of the rare R2L and U2R examples in this run. Both classes remain difficult. [Read the confusion matrices](docs/reading-confusion-matrices.md) to see why Random Forest recall rounds to 0.00 for R2L despite 13 correct predictions.
 
+To compare two sets of predictions on the same rows, see [paired bootstrap confidence intervals](docs/paired-bootstrap.md).
+
 ![Random Forest multiclass confusion matrix](outputs/rf_multiclass_confusion_matrix.png)
 ![MLP multiclass confusion matrix](outputs/mlp_multiclass_confusion_matrix.png)
 ![Relative feature importance for the binary Random Forest](outputs/rf_binary_feature_importance.png)
