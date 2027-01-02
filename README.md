@@ -2,7 +2,7 @@
 
 Compare Random Forest and multilayer perceptron (MLP) models on **NSL-KDD** network-flow records. The project evaluates both binary classification and five-way classification. The CLI reads CSV files with 41 features per row.
 
-[Setup](#setup) · [Results](#results) · [Limitations](#limitations) · [Contribute](CONTRIBUTING.md)
+[Setup](#setup) · [Results](#results) · [Limitations](#limitations) · [Probability Calibration](#probability-calibration) · [Contribute](CONTRIBUTING.md)
 
 ## Setup
 
@@ -53,64 +53,4 @@ bash download_data.sh
 python src/train.py
 ```
 
-Use the original train and test split of 125,973 and 22,544 rows respectively. If a model fails to load after a dependency change, retrain and evaluate with the same environment. Record package versions when comparing runs.
-
-## Results
-
-The table summarizes [the saved run](outputs/summary.json). Runtime depends on the machine.
-
-The Python and library versions used for the benchmark are recorded separately in [outputs/metadata.json](outputs/metadata.json). This file contains the Python, NumPy, pandas, scikit-learn and joblib versions. The existing summary format is unchanged.
-
-| Model | Task | Accuracy | Train time |
-|---|---|---|---|
-| Random Forest | Binary (benign/attack) | 76.5% | ~17s |
-| MLP Neural Net | Binary (benign/attack) | 77.8% | ~22s |
-| Random Forest | Multi-class (5 categories) | 73.7% | ~17s |
-| MLP Neural Net | Multi-class (5 categories) | 76.2% | ~24s |
-
-![Model comparison](outputs/model_comparison.png)
-
-### Per-class performance (multi-class, test set)
-
-| Category | RF Precision | RF Recall | MLP Precision | MLP Recall | Test support |
-|---|---|---|---|---|---|
-| normal | 0.63 | 0.97 | 0.68 | 0.93 | 9,711 |
-| dos | 0.96 | 0.76 | 0.95 | 0.83 | 7,460 |
-| probe | 0.85 | 0.60 | 0.68 | 0.69 | 2,421 |
-| r2l | 0.81 | 0.00 | 0.84 | 0.10 | 2,885 |
-| u2r | 0.33 | 0.01 | 0.81 | 0.31 | 67 |
-
-The MLP recovered more of the rare R2L and U2R examples in this run. Both classes remain difficult. [Read the confusion matrices](docs/reading-confusion-matrices.md) to see why Random Forest recall rounds to 0.00 for R2L despite 13 correct predictions.
-
-![Random Forest multiclass confusion matrix](outputs/rf_multiclass_confusion_matrix.png)
-![MLP multiclass confusion matrix](outputs/mlp_multiclass_confusion_matrix.png)
-![Relative feature importance for the binary Random Forest](outputs/rf_binary_feature_importance.png)
-
-## Limitations
-
-The benchmark is imbalanced and includes test patterns absent from training. Overall accuracy can obscure low recall for small classes. The recorded results describe this dataset and split only. Avoid treating a prediction as a security verdict for a production network.
-
-## Project guide
-
-| Path | Purpose |
-| --- | --- |
-| [src/preprocess.py](src/preprocess.py) | Load, encode and scale the benchmark data |
-| [src/train.py](src/train.py) | Fit models and write evaluation files |
-| [src/classify.py](src/classify.py) | Score an input CSV |
-| [outputs](outputs/) | Review saved metrics and plots without running training |
-| [models](models/) | Saved estimators, label mapping and feature order |
-
-## Dataset citation
-
-M. Tavallaee, E. Bagheri, W. Lu, and A. Ghorbani, "A Detailed Analysis of
-the KDD CUP 99 Data Set," Submitted to Second IEEE Symposium on
-Computational Intelligence for Security and Defense Applications (CISDA),
-2009.
-
-## Contributing
-
-Browse [starter issues](https://github.com/moviii/network-traffic-classifier/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) and read the [contribution guide](CONTRIBUTING.md). Please include a small, reproducible example and your verification results.
-
-## License
-
-Original project code and documentation are available under the [MIT license](LICENSE). The NSL-KDD dataset, derived data and model artifacts are outside this code license. Check their source terms before redistribution.
+Use the original train and test split of 125,973 and 22
